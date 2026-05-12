@@ -9,6 +9,7 @@ data/cache_osm/
 data/*.db
 backend/.env
 
+启动前端.sh
 .venv/
 node_modules/
 dist/
