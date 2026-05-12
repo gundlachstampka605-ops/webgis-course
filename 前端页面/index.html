@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>手机轨迹个人画像 WebGIS 平台</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIINfQfQK7Q3wTX+1Hh2AR9i4T1pFv0z2w="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <section id="authView" class="authView">
+      <div class="authPanel">
+        <div class="authBrand">
+          <p class="eyebrow">WebGIS 轨迹画像平台</p>
+          <h1>手机轨迹个人画像系统</h1>
+          <p class="authLead">
+            上传 GeoJSON 轨迹后，系统会自动完成轨迹清洗、停留点识别、常驻区域判断、POI 语义匹配和自然语言画像报告。
+          </p>
+          <div class="authHighlights">
+            <span>OSM 在线底图</span>
+            <span>POI 名称识别</span>
+            <span>本地模型报告</span>
+          </div>
+          <p class="authStatus" id="authServiceStatus">后端状态检测中</p>
+        </div>
+
+        <div class="authCard">
+          <div class="authTabs">
+            <button id="loginTab" class="tabButton active" type="button">登录</button>
+            <button id="registerTab" class="tabButton" type="button">注册</button>
+          </div>
+
+          <form id="loginForm" class="authForm">
+            <label class="field">
+              手机号
+              <input id="loginPhone" type="tel" autocomplete="username" placeholder="请输入手机号" required />
+            </label>
+            <label class="field">
+              密码
+              <input id="loginPassword" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+            </label>
+            <button class="primaryButton" type="submit">进入系统</button>
+          </form>
+
+          <form id="registerForm" class="authForm hidden">
+            <label class="field">
+              姓名
+              <input id="registerName" type="text" autocomplete="name" placeholder="例如：张三" required />
+            </label>
+            <label class="field">
+              手机号
+              <input id="registerPhone" type="tel" autocomplete="username" placeholder="用于本机登录" required />
+            </label>
+            <label class="field">
+              密码
+              <input id="registerPassword" type="password" autocomplete="new-password" placeholder="设置密码" required />
+            </label>
+            <label class="field">
+              确认密码
+              <input id="registerPasswordConfirm" type="password" autocomplete="new-password" placeholder="再次输入密码" required />
+            </label>
+            <button class="primaryButton" type="submit">创建账号</button>
+          </form>
+
+          <p id="authMessage" class="formMessage">请登录，或先注册一个本地账号。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="appView" class="appView hidden">
+      <header class="topbar">
+        <div class="topbarTitle">
+          <h1>手机轨迹可视化与个人画像</h1>
+          <p><span id="serviceStatus">后端状态检测中</span><span class="topbarDivider">/</span> 本地分析工作台</p>
+        </div>
+        <div class="topbarUser">
+          <span id="currentUserName">未登录</span>
+          <button id="logoutButton" type="button">退出</button>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="panel leftPanel">
+          <section class="operatorCard">
+            <h2>轨迹数据</h2>
+            <label class="fileButton">
+              <input id="fileInput" type="file" accept=".geojson,.json,application/json" />
+              选择轨迹文件
+            </label>
+            <button id="analyzeButton" class="primaryButton" type="button" disabled>开始轨迹分析</button>
+            <dl class="summaryList">
+              <div>
+                <dt>文件</dt>
+                <dd id="fileName">未选择</dd>
+              </div>
+              <div>
+                <dt>数据集</dt>
+                <dd id="datasetId">-</dd>
+              </div>
+              <div>
+                <dt>分析编号</dt>
+                <dd id="analysisId">-</dd>
+              </div>
+              <div>
+                <dt>轨迹点</dt>
+                <dd id="pointCount">0</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section>
+            <h2>分析参数</h2>
+            <label class="field compact">
+              停留距离 m
+              <input id="stayDistance" type="number" value="200" min="1" />
+            </label>
+            <label class="field compact">
+              停留时间 min
+              <input id="stayTime" type="number" value="20" min="1" />
+            </label>
+            <label class="field compact">
+              聚类半径 m
+              <input id="clusterEps" type="number" value="300" min="1" />
+            </label>
+            <label class="field compact">
+              最小样本
+              <input id="clusterMinSamples" type="number" value="2" min="1" />
+            </label>
+            <label class="switchField">
+              <input id="enableOsmPoi" type="checkbox" />
+              启用 OSM 兴趣点语义
+            </label>
+            <label class="field compact">
+              兴趣点匹配半径 m
+              <input id="poiRadius" type="number" value="200" min="1" />
+            </label>
+          </section>
+
+          <section>
+            <h2>可视化图层</h2>
+            <div class="layerToggles">
+              <label><input type="checkbox" data-layer="raw" checked /> 原始轨迹点</label>
+              <label><input type="checkbox" data-layer="cleaned" checked /> 清洗后轨迹线</label>
+              <label><input type="checkbox" data-layer="stays" checked /> 停留点</label>
+              <label><input type="checkbox" data-layer="clusters" checked /> 常驻区域</label>
+              <label><input type="checkbox" data-layer="poi" /> 兴趣点语义</label>
+            </div>
+          </section>
+        </aside>
+
+        <section class="centerPanel">
+          <div class="mapToolbar">
+            <div>
+              <strong>轨迹地图</strong>
+              <span id="mapSubtitle">等待上传轨迹</span>
+            </div>
+            <button id="fitMapButton" type="button">定位轨迹范围</button>
+          </div>
+          <div class="mapShell">
+            <div id="map"></div>
+            <div class="mapLegend">
+              <span><i class="legendDot rawDot"></i>原始点</span>
+              <span><i class="legendLine trackLine"></i>轨迹线</span>
+              <span><i class="legendDot stayDot"></i>停留点</span>
+              <span><i class="legendDot clusterDot"></i>常驻区域</span>
+              <span><i class="legendDot poiDot"></i>兴趣点/建筑面</span>
+            </div>
+          </div>
+          <div class="trajectoryStats" id="trajectoryStats">
+            <div>
+              <strong>0</strong>
+              <span>清洗点数</span>
+            </div>
+            <div>
+              <strong>0</strong>
+              <span>停留点</span>
+            </div>
+            <div>
+              <strong>0</strong>
+              <span>常驻区域</span>
+            </div>
+            <div>
+              <strong>-</strong>
+              <span>时间范围</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel rightPanel">
+          <section>
+            <h2>画像指标</h2>
+            <div id="metrics" class="metricGrid"></div>
+          </section>
+
+          <section>
+            <h2>画像标签</h2>
+            <div id="labels" class="labelList"></div>
+          </section>
+
+          <section>
+            <h2>候选活动区域</h2>
+            <div id="candidates" class="candidateList"></div>
+          </section>
+
+          <section>
+            <h2>兴趣点偏好</h2>
+            <div id="poiCategories" class="candidateList"></div>
+          </section>
+
+          <section>
+            <h2>画像报告</h2>
+            <button id="reportButton" class="primaryButton" type="button" disabled>生成画像报告</button>
+            <article id="reportText" class="reportText">-</article>
+          </section>
+
+          <section>
+            <h2>证据问答</h2>
+            <label class="field compact">
+              问题
+              <input id="chatQuestion" type="text" value="这个用户的出行规律怎么样？" />
+            </label>
+            <button id="chatButton" class="primaryButton" type="button" disabled>询问画像助手</button>
+            <article id="chatAnswer" class="reportText">-</article>
+          </section>
+
+          <section>
+            <h2>结果导出</h2>
+            <button id="exportButton" type="button" disabled>下载分析结果</button>
+          </section>
+        </aside>
+      </main>
+
+      <footer class="statusbar">
+        <span id="message">等待上传 GeoJSON 轨迹文件</span>
+      </footer>
+    </section>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

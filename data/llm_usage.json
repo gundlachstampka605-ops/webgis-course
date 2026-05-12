@@ -1,0 +1,10 @@
+{
+  "ark": {
+    "request_count": 24,
+    "prompt_tokens": 123325,
+    "completion_tokens": 19967,
+    "total_tokens": 143292,
+    "estimated_cost_cny": 0.138592,
+    "last_used_at": "2026-05-06T06:05:55.821115+00:00"
+  }
+}

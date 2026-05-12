@@ -1,0 +1,60 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "FastAPI 后端: uvicorn",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": [
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--reload"
+      ],
+      "cwd": "${workspaceFolder}/backend",
+      "jinja": true,
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/backend"
+      }
+    },
+    {
+      "name": "Python 当前文件",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "前端页面: 静态预览",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "http.server",
+      "args": [
+        "5173",
+        "--bind",
+        "0.0.0.0"
+      ],
+      "cwd": "${workspaceFolder}/前端页面"
+    },
+    {
+      "name": "前端Vue版: Vite",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}/前端Vue版"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "WebGIS 前后端联调",
+      "configurations": [
+        "FastAPI 后端: uvicorn",
+        "前端页面: 静态预览"
+      ]
+    }
+  ]
+}
