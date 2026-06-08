@@ -637,14 +637,62 @@ async def call_ark(prompt: str) -> str | None:
         return None
 
 
-async def call_llm(prompt: str, provider: str | None = None) -> str | None:
+def ollama_report_prompt(profile: dict) -> str:
+    # Ollama 本地小模型用的报告提示词：尽量短，只给核心指标和少量证据。
+    # 豆包 Ark 不走这里，豆包使用 generate_report() 里那段更完整的 prompt。
+    metrics = profile.get("metrics", {})
+    labels = profile.get("labels", [])
+    motion_state = profile.get("motion_state") or {}
+    label_names = [label.get("name") for label in labels if label.get("name")]
+    compact_profile = {
+        "metrics": metrics,
+        "labels": label_names,
+        "motion_state": motion_state,
+        "poi_evidence": poi_name_evidence(profile, limit=6),
+        "location_phrases": location_phrase_evidence(profile)[:4],
+    }
+    return (
+        "你是轨迹分析助手。请只根据下面数据，用中文写一段简短画像报告。\n"
+        f"数据：{json.dumps(compact_profile, ensure_ascii=False)}"
+    )
+
+
+def ollama_question_prompt(profile: dict, question: str, refs: list[str], history: list[dict]) -> str:
+    # Ollama 本地小模型用的问答提示词：减少规则和上下文，避免小模型被长提示词带偏。
+    # 豆包 Ark 不走这里，豆包使用 answer_question() 里那段更完整的 prompt。
+    metrics = profile.get("metrics", {})
+    motion_state = profile.get("motion_state") or {}
+    labels = [label.get("name") for label in profile.get("labels", []) if label.get("name")]
+    compact_context = {
+        "metrics": metrics,
+        "labels": labels,
+        "motion_state": motion_state,
+        "evidence": refs[:12],
+        "history": history[-4:],
+    }
+    return (
+        "你是轨迹问答助手。用中文简洁回答用户问题。\n"
+        f"用户问题：{question}\n"
+        f"证据：{json.dumps(compact_context, ensure_ascii=False)}"
+    )
+
+
+async def call_llm(
+    prompt: str,
+    provider: str | None = None,
+    ollama_prompt: str | None = None,
+) -> str | None:
+    # prompt 是主提示词：当前约定为豆包 Ark 使用的完整提示词。
+    # ollama_prompt 是可选的短提示词：只有走 Ollama 时才优先使用。
     selected = _resolve_provider(provider)
     if selected == "ark":
+        # 选择豆包 Ark 时，只把主提示词 prompt 发给豆包。
         answer = await call_ark(prompt)
         if answer:
             return answer
         logger.warning("Ark unavailable, falling back to Ollama")
-    return await call_ollama(prompt)
+    # 选择 Ollama，或豆包不可用降级到 Ollama 时，优先使用更短的 ollama_prompt。
+    return await call_ollama(ollama_prompt or prompt)
 
 
 async def generate_report(profile: dict, provider: str | None = None) -> str:
@@ -652,11 +700,10 @@ async def generate_report(profile: dict, provider: str | None = None) -> str:
     location_phrases = location_phrase_evidence(profile)
     count_rules = strict_count_rules(profile)
     motion_state = profile.get("motion_state") or {}
+    # 这段 prompt 是豆包 Ark 用的报告提示词，规则更完整，适合云端大模型。
     prompt = (
         "你是移动轨迹与 WebGIS 分析专家。请基于输入的结构化画像数据生成中文报告。\n"
         "要求：\n"
-        "1. 不编造地点、职业、身份。\n"
-        "2. 如果证据不足，要明确说明证据不足。\n"
         "3. 需要结合 poi_context 中的 POI 名称、osm_names 原始名称字段、address、语义分类、距离、建筑面/面要素名称与面积来解释活动场景。\n"
         "4. 如果 exact_poi_names 非空，必须在报告的“POI 与建筑面语义”中逐项引用这些精确名称和 OSM 名称字段。\n"
         "5. 如果 location_phrases 非空，必须用类似“在X附近、靠近Y一带”的自然语言描述位置。\n"
@@ -672,7 +719,13 @@ async def generate_report(profile: dict, provider: str | None = None) -> str:
         f"输入 JSON：{json.dumps(profile, ensure_ascii=False)}"
     )
 
-    answer = await call_llm(prompt, provider=provider)
+    answer = await call_llm(
+        # 第一个参数传入的是豆包 Ark 的完整提示词。
+        prompt,
+        provider=provider,
+        # 如果最终选择 Ollama，则不会用上面的长 prompt，而是用这个短提示词。
+        ollama_prompt=ollama_report_prompt(profile),
+    )
     return answer or fallback_report(profile)
 
 
@@ -757,6 +810,7 @@ async def answer_question(
     contract = response_contract(question_intent)
     history = (history or [])[-12:]
 
+    # 这段 prompt 是豆包 Ark 用的问答提示词，保留更完整的推理规则和上下文。
     prompt = (
         "你是移动轨迹画像系统的问答助手。你要像一个真正会看地图、会读轨迹的人一样回答，"
         "先理解用户问的核心问题，再用证据解释。\n"
@@ -783,7 +837,7 @@ async def answer_question(
         "直接解释可能原因，并给出下一步建议。\n"
         "12. 如果用户用不好的文字去骂你，你应该回答“谢谢爸爸”。\n"
         "13. 如果用户问你轨迹相关的信息，例如“这个人的身份大概是什么？”，“这个人的喜好是什么？”诸如此类的，"
-        "需要你结合现有的轨迹信息进行推测.例如：“此人大概率是”这类的话语\n" 
+        "需要你结合现有的轨迹信息进行推测.例如：“此人大概率是”这类的话语\n"
         "14. 回答风格：自然、有点人味，像在和用户讨论地图；不要写成项目报告，不要机械编号列满一屏。\n"
         "15. 默认回答 2 到 4 段。只有用户明确要详细报告时，才展开更多。\n\n"
         "回答模式：\n"
@@ -807,7 +861,13 @@ async def answer_question(
         f"可引用证据：{json.dumps(refs, ensure_ascii=False)}"
     )
 
-    answer = await call_llm(prompt, provider=provider)
+    answer = await call_llm(
+        # 第一个参数传入的是豆包 Ark 的完整提示词。
+        prompt,
+        provider=provider,
+        # 如果最终选择 Ollama，则不会用上面的长 prompt，而是用这个短提示词。
+        ollama_prompt=ollama_question_prompt(profile, question, refs, history),
+    )
 
     if answer:
         return answer, refs

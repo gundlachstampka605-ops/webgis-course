@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:8000/api";
+const API_BASE = "http://8.141.96.238:8000/api";
 const USERS_KEY = "webgis_profile_users";
 const CURRENT_USER_KEY = "webgis_profile_current_user";
 

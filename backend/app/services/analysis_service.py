@@ -6,6 +6,7 @@ from app.db.repository import get_dataset, save_analysis
 from app.schemas.api_models import AnalyzeRequest
 from app.services.cluster_service import assign_cluster_roles, cluster_stay_points, clusters_geojson
 from app.services.file_store import analysis_dir, dataset_dir, read_json, write_json
+from app.services.mongo_store import save_analysis_document
 from app.services.poi_service import (
     fetch_osm_pois,
     match_trajectory_points_with_pois,
@@ -19,7 +20,7 @@ from app.services.trajectory_cleaner import clean_points, tracks_geojson
 from app.utils.geo import feature_collection, point_feature
 
 
-async def run_analysis(dataset_id: str, params: AnalyzeRequest) -> dict:
+async def run_analysis(dataset_id: str, params: AnalyzeRequest, owner_user_id: str = "admin") -> dict:
     dataset = get_dataset(dataset_id)
     if dataset is None:
         raise FileNotFoundError(f"dataset not found: {dataset_id}")
@@ -122,5 +123,15 @@ async def run_analysis(dataset_id: str, params: AnalyzeRequest) -> dict:
         params=params.model_dump(),
         summary=summary,
         profile=profile,
+        user_id=owner_user_id,
+    )
+    save_analysis_document(
+        analysis_id=analysis_id,
+        dataset_id=dataset_id,
+        params=params.model_dump(),
+        summary=summary,
+        profile=profile,
+        output_dir=str(out_dir),
+        owner_user_id=owner_user_id,
     )
     return {"analysis_id": analysis_id, "dataset_id": dataset_id, "summary": summary}

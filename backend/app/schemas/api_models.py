@@ -16,6 +16,7 @@ class UploadResponse(BaseModel):
 class DatasetItem(BaseModel):
     dataset_id: str
     filename: str
+    user_id: str = "admin"
     user_count: int
     point_count: int
     warnings: list[str] = Field(default_factory=list)
@@ -72,3 +73,27 @@ class ChatResponse(BaseModel):
     analysis_id: str
     answer: str
     evidence_refs: list[str] = Field(default_factory=list)
+
+
+class UserResponse(BaseModel):
+    user_id: str
+    name: str
+    phone: str
+    role: str = Field(pattern="^(user|admin)$")
+
+
+class AuthChallengeResponse(BaseModel):
+    question: str
+
+
+class AuthRequest(BaseModel):
+    name: str | None = Field(default=None, max_length=60)
+    phone: str = Field(min_length=2, max_length=30)
+    password: str = Field(min_length=4, max_length=120)
+    role: str = Field(default="user", pattern="^(user|admin)$")
+    challenge_answer: str | None = Field(default=None, max_length=200)
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserResponse

@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "http://localhost:5174",
         "http://127.0.0.1:5174",
+        "http://8.141.96.238:5174",
         "http://localhost:5500",
         "http://127.0.0.1:5500",
         "http://localhost:3000",
@@ -23,6 +24,10 @@ class Settings(BaseSettings):
     ]
     data_dir: Path = Path("data")
     database_url: str = "sqlite:///data/webgis_profile.db"
+    mongodb_url: str = ""
+    mongodb_db: str = "webgis_profile"
+    admin_challenge_question: str = "请输入管理员邀请码"
+    admin_challenge_answer: str = "webgis-admin"
     ollama_url: str = "http://localhost:11434/api/generate"
     ollama_model: str = "qwen2:1.5b"
     llm_provider: str = "ollama"

@@ -24,12 +24,24 @@
           <input v-model.trim="auth.name" placeholder="例如：张三" required />
         </label>
         <label>
+          用户类型
+          <select v-model="auth.role">
+            <option value="user">普通用户</option>
+            <option value="admin">管理员</option>
+          </select>
+        </label>
+        <label>
           手机号
           <input v-model.trim="auth.phone" placeholder="请输入手机号" required />
         </label>
         <label>
           密码
           <input v-model="auth.password" type="password" placeholder="请输入密码" required />
+        </label>
+        <label v-if="auth.role === 'admin'">
+          管理员验证
+          <span class="challengeQuestion">{{ adminChallengeQuestion }}</span>
+          <input v-model.trim="auth.challengeAnswer" placeholder="请输入答案" required />
         </label>
         <button class="primaryButton" type="submit">{{ mode === "login" ? "进入系统" : "创建账号" }}</button>
         <p>{{ authMessage }}</p>
@@ -52,9 +64,23 @@
     <main class="layout" :style="layoutStyle">
       <aside class="panel leftPanel">
         <h2>轨迹数据</h2>
-        <input type="file" accept=".geojson,.json,application/json" @change="uploadFile" />
-        <button type="button" @click="openDatasetDialog">选择历史 GeoJSON</button>
-        <button class="primaryButton" :disabled="!datasetId || loading" @click="runAnalysis">开始轨迹分析</button>
+        <div class="dataTools">
+          <div class="filePicker customFilePicker">
+            <button type="button" @click="fileInput?.click()">选择文件</button>
+            <span>{{ filePickerText }}</span>
+            <input
+              ref="fileInput"
+              type="file"
+              accept=".geojson,.json,.gpx,application/json,application/gpx+xml"
+              @change="uploadFile"
+            />
+          </div>
+          <div class="dataToolGrid">
+            <button type="button" @click="openDatasetDialog">选择历史轨迹</button>
+            <button type="button" @click="openStacBrowser">标准数据目录</button>
+          </div>
+          <button class="primaryButton analyzeButton" :disabled="!datasetId || loading" @click="runAnalysis">开始轨迹分析</button>
+        </div>
 
         <dl>
           <div><dt>文件</dt><dd>{{ fileName || "未选择" }}</dd></div>
@@ -63,21 +89,38 @@
           <div><dt>轨迹点</dt><dd>{{ pointCount }}</dd></div>
         </dl>
 
-        <h2>分析参数</h2>
-        <label>停留距离 m<input v-model.number="params.stay_distance_m" type="number" min="1" /></label>
-        <label>停留时间 min<input v-model.number="params.stay_time_min" type="number" min="1" /></label>
-        <label>聚类半径 m<input v-model.number="params.cluster_eps_m" type="number" min="1" /></label>
-        <label>最小样本<input v-model.number="params.cluster_min_samples" type="number" min="1" /></label>
-        <label>常驻最少访问次数<input v-model.number="params.routine_min_visits" type="number" min="1" /></label>
-        <label>常驻累计停留 min<input v-model.number="params.routine_min_duration_min" type="number" min="1" /></label>
-        <label class="row"><input v-model="params.enable_osm_poi" type="checkbox" /> 启用 OSM 兴趣点语义</label>
-        <label>兴趣点半径 m<input v-model.number="params.poi_radius_m" type="number" min="1" /></label>
+        <details class="controlGroup" open>
+          <summary>
+            <span>分析参数</span>
+            <small>停留 {{ params.stay_distance_m }}m / {{ params.stay_time_min }}min</small>
+          </summary>
+          <div class="compactFields">
+            <label>停留距离 m<input v-model.number="params.stay_distance_m" type="number" min="1" /></label>
+            <label>停留时间 min<input v-model.number="params.stay_time_min" type="number" min="1" /></label>
+            <label>聚类半径 m<input v-model.number="params.cluster_eps_m" type="number" min="1" /></label>
+            <label>最小样本<input v-model.number="params.cluster_min_samples" type="number" min="1" /></label>
+            <label>常驻访问<input v-model.number="params.routine_min_visits" type="number" min="1" /></label>
+            <label>常驻停留 min<input v-model.number="params.routine_min_duration_min" type="number" min="1" /></label>
+            <label>兴趣点半径 m<input v-model.number="params.poi_radius_m" type="number" min="1" /></label>
+          </div>
+          <label class="row compactToggle">
+            <input v-model="params.enable_osm_poi" type="checkbox" />
+            启用 OSM 兴趣点语义
+          </label>
+        </details>
 
-        <h2>图层</h2>
-        <label v-for="item in layerOptions" :key="item.name" class="row">
-          <input v-model="item.visible" type="checkbox" @change="toggleLayer(item.name)" />
-          {{ item.label }}
-        </label>
+        <details class="controlGroup" open>
+          <summary>
+            <span>图层</span>
+            <small>{{ visibleLayerCount }} / {{ layerOptions.length }} 已显示</small>
+          </summary>
+          <div class="layerToggleGrid">
+            <label v-for="item in layerOptions" :key="item.name" class="row layerToggle">
+              <input v-model="item.visible" type="checkbox" @change="toggleLayer(item.name)" />
+              {{ item.label }}
+            </label>
+          </div>
+        </details>
       </aside>
 
       <div class="resizer leftResizer" @pointerdown="startResize('left', $event)"></div>
@@ -114,6 +157,9 @@
           </button>
           <button type="button" :disabled="!analysisId || loading" @click="chatDialogOpen = true">
             打开连续问答
+          </button>
+          <button type="button" :disabled="!analysisId" @click="openAnalysisStac">
+            查看分析目录
           </button>
         </div>
       </aside>
@@ -281,24 +327,121 @@
       <section class="datasetDialog" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
         <header class="dialogHeader">
           <div>
-            <h2 id="historyTitle">选择历史 GeoJSON</h2>
+            <h2 id="historyTitle">选择历史轨迹</h2>
             <p>从已经上传过的数据中继续分析，避免重复上传同一份文件。</p>
           </div>
           <button type="button" @click="closeDatasetDialog">关闭</button>
         </header>
         <div class="datasetList">
-          <button
+          <article
             v-for="item in datasets"
             :key="item.dataset_id"
-            type="button"
             class="datasetOption"
-            @click="selectExistingDataset(item.dataset_id)"
           >
             <strong>{{ item.filename }}</strong>
             <span>{{ item.point_count }} 个轨迹点 / {{ item.user_count }} 个用户 / {{ formatDate(item.created_at) }}</span>
             <small>{{ item.dataset_id }}</small>
-          </button>
+            <div class="datasetActions">
+              <button type="button" @click="selectExistingDataset(item.dataset_id)">选择</button>
+              <button type="button" @click="openDatasetStac(item.dataset_id)">数据目录</button>
+              <button
+                v-if="item.latest_analysis_id"
+                type="button"
+                @click="openAnalysisStac(item.latest_analysis_id)"
+              >
+                分析目录
+              </button>
+            </div>
+          </article>
           <p v-if="datasets.length === 0" class="emptyText">暂无历史数据。</p>
+        </div>
+      </section>
+    </div>
+
+    <div v-if="stacDialogOpen" class="modalBackdrop" @click.self="stacDialogOpen = false">
+      <section class="datasetDialog stacDialog" role="dialog" aria-modal="true" aria-labelledby="stacTitle">
+        <header class="dialogHeader">
+          <div>
+            <h2 id="stacTitle">标准数据目录</h2>
+            <p>按数据集合、时间、空间范围或关键词检索轨迹数据与分析资产。</p>
+          </div>
+          <button type="button" @click="stacDialogOpen = false">关闭</button>
+        </header>
+        <div class="stacBrowser">
+          <form class="stacSearchForm" @submit.prevent="searchStac">
+            <label>
+              集合
+              <select v-model="stacFilters.collection">
+                <option value="all">全部</option>
+                <option value="datasets">上传数据</option>
+                <option value="analyses">分析结果</option>
+              </select>
+            </label>
+            <label>
+              关键词
+              <input v-model="stacFilters.query" placeholder="文件名或数据编号" />
+            </label>
+            <label>
+              开始时间
+              <input v-model="stacFilters.start" type="datetime-local" />
+            </label>
+            <label>
+              结束时间
+              <input v-model="stacFilters.end" type="datetime-local" />
+            </label>
+            <label>
+              空间范围
+              <input v-model="stacFilters.bbox" placeholder="西,南,东,北" />
+            </label>
+            <button class="primaryButton" :disabled="stacLoading" type="submit">搜索</button>
+          </form>
+
+          <div class="stacResults">
+            <article
+              v-for="item in stacResults"
+              :key="`${item.collection}-${item.id}`"
+              :class="['stacResult', { active: selectedStacItem?.id === item.id }]"
+              @click="selectedStacItem = item"
+            >
+              <div>
+                <strong>{{ item.id }}</strong>
+                <span>{{ stacCollectionLabel(item.collection) }} / {{ stacTimeLabel(item) }}</span>
+              </div>
+              <small>{{ stacBboxLabel(item.bbox) }}</small>
+            </article>
+            <p v-if="!stacLoading && stacResults.length === 0" class="emptyText">暂无匹配的数据项。</p>
+            <p v-if="stacLoading" class="emptyText">正在检索标准数据目录...</p>
+          </div>
+
+          <aside class="stacDetail">
+            <template v-if="selectedStacItem">
+              <header>
+                <strong>{{ selectedStacItem.id }}</strong>
+                <span>{{ stacCollectionLabel(selectedStacItem.collection) }}</span>
+              </header>
+              <dl>
+                <div><dt>时间</dt><dd>{{ stacTimeLabel(selectedStacItem) }}</dd></div>
+                <div><dt>范围</dt><dd>{{ stacBboxLabel(selectedStacItem.bbox) }}</dd></div>
+                <div><dt>资源</dt><dd>{{ Object.keys(selectedStacItem.assets || {}).length }} 个</dd></div>
+              </dl>
+              <div class="assetList">
+                <button
+                  v-for="[name, asset] in stacAssetEntries(selectedStacItem)"
+                  :key="name"
+                  type="button"
+                  @click="openAsset(asset.href)"
+                >
+                  <strong>{{ stacAssetLabel(name) }}</strong>
+                  <span>{{ stacAssetDescription(name, asset) }}</span>
+                </button>
+              </div>
+              <div class="stacSummary">
+                <strong>属性摘要</strong>
+                <p>{{ stacPropertySummary(selectedStacItem) }}</p>
+              </div>
+            </template>
+            <p v-else class="emptyText">选择一条结果查看资产链接和属性。</p>
+          </aside>
         </div>
       </section>
     </div>
@@ -312,22 +455,27 @@ import * as echarts from "echarts";
 import L from "leaflet";
 import { computed, nextTick, onMounted, reactive, ref } from "vue";
 
-const API_BASE = "http://localhost:8000/api";
-const USERS_KEY = "webgis_profile_users";
+const API_BASE = "http://8.141.96.238:8000/api";
+const AUTH_TOKEN_KEY = "webgis_profile_token";
 const CURRENT_USER_KEY = "webgis_profile_current_user";
 
 const mode = ref("login");
-const auth = reactive({ name: "", phone: "", password: "" });
+const auth = reactive({ name: "", phone: "", password: "", role: "user", challengeAnswer: "" });
 const authMessage = ref("请登录，或先注册一个本地账号。");
 const currentUser = ref(JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || "null"));
+const authToken = ref(localStorage.getItem(AUTH_TOKEN_KEY) || "");
+const adminChallengeQuestion = ref("请输入管理员验证答案");
 const serviceText = ref("后端状态检测中");
 const loading = ref(false);
+const fileInput = ref(null);
 const fileName = ref("");
+const fileSource = ref("");
 const datasetId = ref("");
 const analysisId = ref("");
 const pointCount = ref(0);
 const datasets = ref([]);
 const historyDialogOpen = ref(false);
+const stacDialogOpen = ref(false);
 const profileDialogOpen = ref(false);
 const chartDialogOpen = ref(false);
 const reportDialogOpen = ref(false);
@@ -346,6 +494,9 @@ const metricChart = ref(null);
 const poiChart = ref(null);
 const leftPanelWidth = ref(Number(localStorage.getItem("webgis_left_panel_width") || 300));
 const rightPanelWidth = ref(Number(localStorage.getItem("webgis_right_panel_width") || 360));
+const stacLoading = ref(false);
+const stacResults = ref([]);
+const selectedStacItem = ref(null);
 let map;
 let messageTimer;
 const mapLayers = {};
@@ -355,6 +506,13 @@ const layoutStyle = computed(() => ({
   "--left-width": `${leftPanelWidth.value}px`,
   "--right-width": `${rightPanelWidth.value}px`,
 }));
+
+const filePickerText = computed(() => {
+  if (!fileName.value) return "未选择文件";
+  return fileSource.value === "history" ? `历史轨迹：${fileName.value}` : fileName.value;
+});
+
+const visibleLayerCount = computed(() => layerOptions.filter((item) => item.visible).length);
 
 const params = reactive({
   stay_distance_m: 200,
@@ -376,6 +534,14 @@ const layerOptions = reactive([
   { name: "routine", label: "常驻候选点", visible: true },
   { name: "poi", label: "兴趣点语义", visible: true },
 ]);
+
+const stacFilters = reactive({
+  collection: "all",
+  query: "",
+  start: "",
+  end: "",
+  bbox: "",
+});
 
 const metricCards = computed(() => {
   const metrics = profile.value?.metrics || {};
@@ -415,35 +581,38 @@ const budgetProgressWidth = computed(() => {
   return `${Math.min(100, Math.round(ratio * 100))}%`;
 });
 
-function getUsers() {
-  return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
-}
-
-function submitAuth() {
-  const users = getUsers();
-  if (mode.value === "register") {
-    if (users.some((user) => user.phone === auth.phone)) {
-      authMessage.value = "该手机号已经注册。";
-      return;
-    }
-    users.push({ name: auth.name, phone: auth.phone, password: auth.password });
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    currentUser.value = { name: auth.name, phone: auth.phone };
-  } else {
-    const user = users.find((item) => item.phone === auth.phone && item.password === auth.password);
-    if (!user) {
-      authMessage.value = "手机号或密码不正确。";
-      return;
-    }
-    currentUser.value = { name: user.name, phone: user.phone };
+async function submitAuth() {
+  authMessage.value = "正在验证账号...";
+  try {
+    const data = await requestJson(`${API_BASE}/auth/${mode.value === "login" ? "login" : "register"}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      skipAuth: true,
+      body: JSON.stringify({
+        name: auth.name,
+        phone: auth.phone,
+        password: auth.password,
+        role: auth.role,
+        challenge_answer: auth.role === "admin" ? auth.challengeAnswer : null,
+      }),
+    });
+    authToken.value = data.token;
+    currentUser.value = data.user;
+    localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(data.user));
+    authMessage.value = "登录成功。";
+    nextTick(initMap);
+    loadLlmStatus();
+  } catch (error) {
+    authMessage.value = error.message;
   }
-  localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser.value));
-  nextTick(initMap);
-  loadLlmStatus();
 }
 
 function logout() {
+  requestJson(`${API_BASE}/auth/logout`, { method: "POST" }).catch(() => {});
   currentUser.value = null;
+  authToken.value = "";
+  localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem(CURRENT_USER_KEY);
 }
 
@@ -497,12 +666,41 @@ function startResize(side, event) {
 }
 
 async function requestJson(url, options = {}) {
-  const response = await fetch(url, options);
+  const { skipAuth = false, ...fetchOptions } = options;
+  const headers = new Headers(options.headers || {});
+  if (!skipAuth && authToken.value) {
+    headers.set("Authorization", `Bearer ${authToken.value}`);
+  }
+  const response = await fetch(url, { ...fetchOptions, headers });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(data.detail || response.statusText);
+    if (response.status === 401 && !skipAuth) {
+      currentUser.value = null;
+      authToken.value = "";
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(CURRENT_USER_KEY);
+    }
+    throw new Error(formatApiError(data.detail, response.statusText));
   }
   return response.json();
+}
+
+function formatApiError(detail, fallback) {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.map((item) => {
+      const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+      if (field === "password" && item.type === "string_too_short") return "密码至少需要 4 个字符";
+      if (field === "phone" && item.type === "string_too_short") return "手机号不能为空";
+      if (field === "role") return "请选择正确的用户类型";
+      return item.msg || JSON.stringify(item);
+    });
+    return messages.join("；");
+  }
+  if (detail && typeof detail === "object") {
+    return detail.msg || detail.message || JSON.stringify(detail);
+  }
+  return fallback || "请求失败";
 }
 
 async function uploadFile(event) {
@@ -514,6 +712,7 @@ async function uploadFile(event) {
   try {
     const data = await requestJson(`${API_BASE}/upload/geojson`, { method: "POST", body: formData });
     fileName.value = file.name;
+    fileSource.value = "upload";
     datasetId.value = data.dataset_id;
     pointCount.value = data.point_count;
     await loadDatasets();
@@ -565,11 +764,169 @@ function closeDatasetDialog() {
   historyDialogOpen.value = false;
 }
 
+function openExternalJson(path) {
+  const separator = path.includes("?") ? "&" : "?";
+  const tokenPart = authToken.value ? `${separator}token=${encodeURIComponent(authToken.value)}` : "";
+  window.open(`${API_BASE}${path}${tokenPart}`, "_blank", "noopener,noreferrer");
+}
+
+function openStacCatalog() {
+  openExternalJson("/stac/catalog");
+}
+
+function localDateTimeToIso(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
+function stacDatetimeFilter() {
+  const start = localDateTimeToIso(stacFilters.start);
+  const end = localDateTimeToIso(stacFilters.end);
+  if (start || end) return `${start || ".."}/${end || ".."}`;
+  return "";
+}
+
+function stacBboxFilter() {
+  if (!stacFilters.bbox.trim()) return null;
+  const values = stacFilters.bbox.split(",").map((item) => Number(item.trim()));
+  return values.length === 4 && values.every((item) => Number.isFinite(item)) ? values : null;
+}
+
+async function searchStac() {
+  stacLoading.value = true;
+  try {
+    const payload = {
+      limit: 100,
+      collections: stacFilters.collection === "all" ? ["datasets", "analyses"] : [stacFilters.collection],
+    };
+    if (stacFilters.query.trim()) payload.q = stacFilters.query.trim();
+    const datetime = stacDatetimeFilter();
+    if (datetime) payload.datetime = datetime;
+    const bbox = stacBboxFilter();
+    if (bbox) payload.bbox = bbox;
+    const data = await requestJson(`${API_BASE}/stac/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    stacResults.value = data.features || [];
+    selectedStacItem.value = stacResults.value[0] || null;
+    showMessage(`数据目录检索完成：${stacResults.value.length} 条结果`);
+  } catch (error) {
+    showMessage(`数据目录检索失败：${error.message}`);
+  } finally {
+    stacLoading.value = false;
+  }
+}
+
+async function openStacBrowser() {
+  stacDialogOpen.value = true;
+  if (stacResults.value.length === 0) {
+    await searchStac();
+  }
+}
+
+function openDatasetStac(targetDatasetId) {
+  if (!targetDatasetId) return;
+  openExternalJson(`/stac/collections/datasets/items/${targetDatasetId}`);
+}
+
+function openAnalysisStac(targetAnalysisId = analysisId.value) {
+  const selectedAnalysisId = typeof targetAnalysisId === "string" ? targetAnalysisId : analysisId.value;
+  if (!selectedAnalysisId) return;
+  openExternalJson(`/stac/collections/analyses/items/${selectedAnalysisId}`);
+}
+
+function stacCollectionLabel(collection) {
+  return collection === "analyses" ? "分析结果" : "上传数据";
+}
+
+function stacTimeLabel(item) {
+  const props = item?.properties || {};
+  const start = props.start_datetime || props.datetime;
+  const end = props.end_datetime;
+  if (start && end && start !== end) return `${formatDate(start)} - ${formatDate(end)}`;
+  return formatDate(start);
+}
+
+function stacBboxLabel(bbox) {
+  if (!Array.isArray(bbox) || bbox.length !== 4) return "-";
+  return bbox.map((value) => Number(value).toFixed(5)).join(", ");
+}
+
+function stacAssetEntries(item) {
+  return Object.entries(item?.assets || {});
+}
+
+function stacAssetLabel(name) {
+  const labels = {
+    raw: "原始轨迹文件",
+    points: "标准化轨迹点",
+    raw_points: "原始轨迹点",
+    cleaned_tracks: "清洗后轨迹线",
+    cleaned_points: "清洗后轨迹点",
+    stay_points: "停留点",
+    stay_points_with_poi: "带兴趣点的停留点",
+    clusters: "停留聚类",
+    routine_clusters: "常驻候选区域",
+    poi: "兴趣点与建筑面",
+    profile: "结构化画像",
+    export_zip: "完整分析压缩包",
+  };
+  return labels[name] || name;
+}
+
+function stacAssetDescription(name, asset) {
+  const descriptions = {
+    raw: "用户上传的原始 GPX/GeoJSON 文件",
+    points: "系统统一后的轨迹点 JSON",
+    raw_points: "用于地图展示的原始轨迹点图层",
+    cleaned_tracks: "清洗异常点后的轨迹线图层",
+    cleaned_points: "清洗异常点后的轨迹点图层",
+    stay_points: "根据停留距离和时间识别出的停留点",
+    stay_points_with_poi: "带兴趣点语义匹配结果的停留点",
+    clusters: "停留点空间聚类结果",
+    routine_clusters: "符合常驻规则的候选区域",
+    poi: "轨迹附近的兴趣点和建筑面数据",
+    profile: "画像指标、标签、证据与语义信息",
+    export_zip: "下载本次分析的全部产物",
+  };
+  return descriptions[name] || asset.type || "数据资源";
+}
+
+function stacPropertySummary(item) {
+  const props = item?.properties || {};
+  if (item?.collection === "datasets") {
+    return [
+      props["webgis:filename"] ? `文件：${props["webgis:filename"]}` : "",
+      props["webgis:point_count"] != null ? `轨迹点：${props["webgis:point_count"]}` : "",
+      props["webgis:user_count"] != null ? `用户数：${props["webgis:user_count"]}` : "",
+    ].filter(Boolean).join("；") || "暂无额外属性。";
+  }
+  const summary = props["webgis:summary"] || {};
+  return [
+    props["webgis:dataset_id"] ? `来源数据集：${props["webgis:dataset_id"]}` : "",
+    summary.cleaned_point_count != null ? `清洗后点数：${summary.cleaned_point_count}` : "",
+    summary.stay_point_count != null ? `停留点：${summary.stay_point_count}` : "",
+    summary.cluster_count != null ? `聚类：${summary.cluster_count}` : "",
+    summary.dominant_motion_state ? `主要运动状态：${summary.dominant_motion_state}` : "",
+  ].filter(Boolean).join("；") || "暂无额外属性。";
+}
+
+function openAsset(href) {
+  if (!href) return;
+  const separator = href.includes("?") ? "&" : "?";
+  const tokenPart = authToken.value ? `${separator}token=${encodeURIComponent(authToken.value)}` : "";
+  window.open(`${href}${tokenPart}`, "_blank", "noopener,noreferrer");
+}
+
 function selectExistingDataset(selectedId) {
   const item = datasets.value.find((dataset) => dataset.dataset_id === selectedId);
   if (!item) return;
   datasetId.value = item.dataset_id;
   fileName.value = item.filename;
+  fileSource.value = "history";
   pointCount.value = item.point_count;
   analysisId.value = item.latest_analysis_id || "";
   profile.value = null;
@@ -896,10 +1253,30 @@ function initMap() {
 
 onMounted(async () => {
   try {
-    const data = await requestJson(`${API_BASE}/health`);
+    const data = await requestJson(`${API_BASE}/health`, { skipAuth: true });
     serviceText.value = `后端已连接 v${data.version}`;
   } catch {
     serviceText.value = "后端未连接";
+  }
+  try {
+    const data = await requestJson(`${API_BASE}/auth/challenge`, { skipAuth: true });
+    adminChallengeQuestion.value = data.question || adminChallengeQuestion.value;
+  } catch {
+    adminChallengeQuestion.value = "管理员验证问题读取失败";
+  }
+  if (authToken.value) {
+    try {
+      currentUser.value = await requestJson(`${API_BASE}/auth/me`);
+      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser.value));
+    } catch {
+      currentUser.value = null;
+      authToken.value = "";
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+      localStorage.removeItem(CURRENT_USER_KEY);
+    }
+  } else {
+    currentUser.value = null;
+    localStorage.removeItem(CURRENT_USER_KEY);
   }
   if (currentUser.value) nextTick(initMap);
   if (currentUser.value) loadDatasets();

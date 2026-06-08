@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+.DS_Store
 .pytest_cache/
 .ruff_cache/
 
@@ -7,6 +8,7 @@ data/raw_geojson/
 data/processed/
 data/cache_osm/
 data/*.db
+data/*.gpx
 backend/.env
 
 启动前端.sh

@@ -136,6 +136,14 @@ button:disabled {
   box-shadow: 0 10px 18px rgba(37, 99, 235, 0.18);
 }
 
+.challengeQuestion {
+  display: block;
+  margin-top: -2px;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 label {
   display: grid;
   gap: 6px;
@@ -207,6 +215,153 @@ select:focus {
 
 .leftPanel {
   border-right: 1px solid var(--line);
+}
+
+.dataTools {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.filePicker {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fbff;
+}
+
+.customFilePicker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.customFilePicker input[type="file"] {
+  display: none;
+}
+
+.customFilePicker span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filePicker::file-selector-button {
+  min-height: 30px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid #b8c5d5;
+  border-radius: 6px;
+  color: var(--text);
+  background: #fff;
+  cursor: pointer;
+}
+
+.dataToolGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dataToolGrid button,
+.analyzeButton {
+  width: 100%;
+  min-height: 40px;
+}
+
+.analyzeButton {
+  margin-top: 2px;
+}
+
+.controlGroup {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fbff;
+  overflow: hidden;
+}
+
+.controlGroup summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.controlGroup summary::-webkit-details-marker {
+  display: none;
+}
+
+.controlGroup summary::after {
+  content: "收起";
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.controlGroup:not([open]) summary::after {
+  content: "展开";
+}
+
+.controlGroup summary span {
+  font-weight: 800;
+}
+
+.controlGroup summary small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.compactFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.compactFields label {
+  min-width: 0;
+}
+
+.compactFields input {
+  width: 100%;
+  min-height: 34px;
+}
+
+.compactToggle {
+  padding: 0 12px 12px;
+  background: #fff;
+}
+
+.layerToggleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.layerToggle {
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #e5edf6;
+  border-radius: 7px;
+  background: #fbfdff;
+  font-size: 12px;
 }
 
 .rightPanel {
@@ -621,6 +776,9 @@ pre {
   gap: 5px;
   padding: 12px;
   text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
 }
 
 .datasetOption strong {
@@ -633,6 +791,239 @@ pre {
 .emptyText {
   color: var(--muted);
   font-size: 12px;
+}
+
+.datasetActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.datasetActions button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.stacDialog {
+  width: min(1080px, 100%);
+  height: min(820px, calc(100vh - 40px));
+  min-width: min(760px, calc(100vw - 40px));
+  min-height: min(560px, calc(100vh - 40px));
+  resize: both;
+}
+
+.stacBrowser {
+  min-height: 0;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(300px, 0.9fr) minmax(360px, 1.1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+  padding: 14px;
+  background: #f7fafc;
+}
+
+.stacSearchForm {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 150px minmax(260px, 1fr) 190px 190px auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.stacSearchForm label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stacSearchForm label:nth-child(5) {
+  grid-column: span 2;
+}
+
+.stacSearchForm button {
+  min-width: 112px;
+}
+
+.stacSearchForm input,
+.stacSearchForm select {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 10px;
+  color: var(--text);
+  background: #fff;
+}
+
+.stacResults {
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.stacResult {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdff;
+  cursor: pointer;
+}
+
+.stacResult.active {
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.stacResult div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.stacResult strong,
+.stacDetail header strong {
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.stacResult span,
+.stacResult small,
+.stacDetail header span,
+.stacDetail dd {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stacDetail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+  overflow: hidden;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.stacDetail header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stacDetail dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.stacDetail dl div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.stacDetail dt {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.assetList {
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.assetList button {
+  height: auto;
+  min-height: 64px;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  overflow: hidden;
+}
+
+.assetList button strong {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.assetList button span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.stacSummary {
+  display: grid;
+  gap: 6px;
+  max-height: 130px;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #334155;
+  background: #f8fafc;
+}
+
+.stacSummary strong {
+  font-size: 12px;
+}
+
+.stacSummary p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+  font-size: 12px;
+}
+
+@media (max-width: 980px) {
+  .stacBrowser {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(180px, 0.8fr) minmax(260px, 1fr);
+    overflow-y: auto;
+  }
+
+  .stacSearchForm {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stacSearchForm label:nth-child(5) {
+    grid-column: 1 / -1;
+  }
 }
 
 .modalText {

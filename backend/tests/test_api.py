@@ -75,6 +75,35 @@ def phone_geojson() -> dict:
     }
 
 
+def sample_gpx() -> str:
+    return """<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxdata="http://www.cluetrust.com/XML/GPXDATA/1/0" creator="COROS Wearables" version="1.1">
+  <trk>
+    <name>武汉市 跑步</name>
+    <type>running</type>
+    <trkseg>
+      <trkpt lat="30.5219456" lon="114.3417237">
+        <ele>41</ele>
+        <time>2026-05-21T10:02:55Z</time>
+        <extensions>
+          <gpxdata:hr>73</gpxdata:hr>
+          <gpxdata:cadence>84</gpxdata:cadence>
+        </extensions>
+      </trkpt>
+      <trkpt lat="30.5219345" lon="114.3417006">
+        <ele>41</ele>
+        <time>2026-05-21T10:02:58Z</time>
+        <extensions>
+          <gpxdata:hr>74</gpxdata:hr>
+          <gpxdata:distance>3.00</gpxdata:distance>
+          <gpxdata:speed>0.811</gpxdata:speed>
+        </extensions>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>"""
+
+
 @pytest.mark.asyncio
 async def test_health(client: httpx.AsyncClient) -> None:
     response = await client.get("/api/health")
@@ -108,6 +137,11 @@ async def test_upload_and_analyze_geojson(client: httpx.AsyncClient) -> None:
     assert datasets.status_code == 200
     assert any(item["dataset_id"] == dataset_id for item in datasets.json()["datasets"])
 
+    stac_dataset = await client.get(f"/api/stac/collections/datasets/items/{dataset_id}")
+    assert stac_dataset.status_code == 200
+    assert stac_dataset.json()["stac_version"] == "1.0.0"
+    assert "points" in stac_dataset.json()["assets"]
+
     report = await client.post(f"/api/profile/{analysis_id}/report")
     assert report.status_code == 200
     assert "总体画像" in report.json()["report_text"]
@@ -123,12 +157,34 @@ async def test_upload_and_analyze_geojson(client: httpx.AsyncClient) -> None:
     assert exported.status_code == 200
     assert exported.headers["content-type"] == "application/zip"
 
+    stac_analysis = await client.get(f"/api/stac/collections/analyses/items/{analysis_id}")
+    assert stac_analysis.status_code == 200
+    assert "cleaned_tracks" in stac_analysis.json()["assets"]
+
+    stac_search = await client.post(
+        "/api/stac/search",
+        json={"collections": ["datasets", "analyses"], "q": dataset_id},
+    )
+    assert stac_search.status_code == 200
+    assert stac_search.json()["features"]
+
 
 @pytest.mark.asyncio
 async def test_upload_phone_geojson_with_time_field(client: httpx.AsyncClient) -> None:
     response = await client.post(
         "/api/upload/geojson",
         files={"file": ("phone.geojson", json.dumps(phone_geojson()), "application/json")},
+    )
+    assert response.status_code == 200
+    assert response.json()["point_count"] == 2
+    assert response.json()["warnings"] == []
+
+
+@pytest.mark.asyncio
+async def test_upload_gpx_track(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        "/api/upload/geojson",
+        files={"file": ("run.gpx", sample_gpx(), "application/gpx+xml")},
     )
     assert response.status_code == 200
     assert response.json()["point_count"] == 2
